@@ -24,7 +24,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           java-version: '27'
-          distribution: 'temurin'
+          distribution: 'zulu'
           cache: maven
       - name: Install learning-bom
         run: mvn -B -N install
