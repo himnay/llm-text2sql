@@ -1,0 +1,8 @@
+flowchart TD
+    u[Client] -->|"1. POST /api/v1/query<br/>natural language"| svc[TextToSqlService]
+    svc -->|"2"| sch["SchemaService<br/>(schema snapshot)"]
+    sch -->|"3. schema + question<br/>in prompt"| llm["ChatClient<br/>Ollama / Anthropic"]
+    llm -->|"4. {answerable, sql, explanation}"| guard["SqlGuard<br/>SELECT-only check"]
+    guard -->|"5"| exec["QueryExecutionService<br/>read-only, row cap, timeout"]
+    exec -->|"6"| db[("Oracle 26ai")]
+    db -->|"7. rows"| u
