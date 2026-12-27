@@ -11,12 +11,26 @@ services:
       - "1521:1521"
     volumes:
       - oracle-data:/opt/oracle/oradata
+    configs:
+      - source: app-user
+        target: /opt/oracle/scripts/startup/app-user.sh
     healthcheck:
-      test: ["CMD", "healthcheck.sh"]
+      # healthy once the application user can sign in
+      test: ["CMD-SHELL", "/opt/oracle/checkDBStatus.sh && echo exit | sqlplus -s -L $$APP_USER/$$APP_USER_PASSWORD@//localhost:1521/FREEPDB1"]
       interval: 15s
       timeout: 10s
       retries: 20
       start_period: 60s # Valid YAML comment format
+
+configs:
+  # This image doesn't create an application user by itself. Runs at every start, and changes nothing if the user exists.
+  app-user:
+    content: |
+      sqlplus -s / as sysdba <<SQL
+      ALTER SESSION SET CONTAINER = FREEPDB1;
+      CREATE USER IF NOT EXISTS $$APP_USER IDENTIFIED BY "$$APP_USER_PASSWORD";
+      GRANT DB_DEVELOPER_ROLE, UNLIMITED TABLESPACE TO $$APP_USER;
+      SQL
 
 volumes:
   oracle-data:
