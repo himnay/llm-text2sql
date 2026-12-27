@@ -58,6 +58,11 @@ So multi-table join capability rides entirely on schema-snapshot completeness �
 <a id="configuration"></a>
 ## <span style="color:hsl(33,80%,58%)">2. ⚙️ <a name="h-02-configuration"><img src="images/icons/heading/README/02-configuration.svg" height="36" align="middle" alt="Configuration"></a></span>
 
+<img src="images/tables/README/configuration.webp" width="751" alt="Table: Configuration (LLM_PROVIDER, OLLAMA_BASE_URL, OLLAMA_MODEL, ANTHROPIC_API_KEY, ORACLE_URL, ORACLE_USERNAME, ORACLE_PASSWORD, TEXT2SQL_SCHEMA_OWNER, TEXT2SQL_SELECT_AI_PROFILE, SELECT_AI_PROVIDER, …)">
+
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: Configuration -->
 | Env var                      | Default                                       | Purpose                                                                                                                                                             |
 |------------------------------|-----------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `LLM_PROVIDER`               | `ollama`                                      | `ollama` (local) or `anthropic`                                                                                                                                     |
@@ -72,6 +77,8 @@ So multi-table join capability rides entirely on schema-snapshot completeness �
 | `SELECT_AI_PROVIDER`         | `openai`                                      | Provider used by `/api/v1/select-ai/setup` (`openai`, `cohere`, `gemini`, `oci`)                                                                                    |
 | `SELECT_AI_MODEL`            | `gpt-4.1-mini`                                | Model name passed to `DBMS_CLOUD_AI.CREATE_PROFILE` by `/api/v1/select-ai/setup`                                                                                    |
 | `SELECT_AI_PROVIDER_API_KEY` | —                                             | Provider API key used by `/api/v1/select-ai/setup`; never accepted in the request body, only this env var                                                           |
+
+</details>
 
 Tunables under `app.text2sql` in `application.yaml`: `default-max-rows` (100), `hard-max-rows` (1000), `query-timeout-seconds` (30).
 
@@ -108,6 +115,11 @@ docker compose up oracle   # starts oracle only, waits on healthcheck
 <a id="api"></a>
 ## <span style="color:hsl(308,80%,58%)">4. 🌐 <a name="h-04-api"><img src="images/icons/heading/README/04-api.svg" height="36" align="middle" alt="API"></a></span>
 
+<img src="images/tables/README/api.webp" width="700" alt="Table: API (POST, POST, POST, POST, GET, POST, GET)">
+
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: API -->
 | Method | Path                      | Description                                                                                                                          |
 |--------|---------------------------|--------------------------------------------------------------------------------------------------------------------------------------|
 | POST   | `/api/v1/query`           | Generate SQL, execute, return rows (app-level Spring AI pipeline)                                                                    |
@@ -117,6 +129,8 @@ docker compose up oracle   # starts oracle only, waits on healthcheck
 | GET    | `/api/v1/schema`          | Current schema snapshot                                                                                                              |
 | POST   | `/api/v1/schema/refresh`  | Rebuild snapshot after migrations                                                                                                    |
 | GET    | `/actuator/health`        | Health probe                                                                                                                         |
+
+</details>
 
 Example:
 
@@ -306,6 +320,11 @@ Import `insomnia-collection.json` (Application menu → Import). Set `base_url` 
 
 Validates LLM-generated SQL before execution — fail-fast with clear message instead of an ORA error. DB connection is separately read-only; this is defense in depth, not the only line of defense.
 
+<img src="images/tables/README/sqlguard-checks.webp" width="860" alt="Table: SqlGuard checks (Strip comments (--..., /.../), then reject any remaining ;, Must start with SELECT or WITH (after stripping trailing ;), Forbidden-keyword scan: INSERT, UPDATE, DELETE, MERGE, UPSERT, …)">
+
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: SqlGuard checks -->
 | Check                                                                                               | Rejects                                                                     |
 |-----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------|
 | Strip comments (`--...`, `/*...*/`), then reject any remaining `;`                                  | Multiple SQL statements (statement stacking)                                |
@@ -317,12 +336,19 @@ Validates LLM-generated SQL before execution — fail-fast with clear message in
 | Forbidden-keyword scan: `EXECUTE`, `EXEC`, `CALL`, `BEGIN`, `DECLARE`                               | PL/SQL blocks / stored proc calls                                           |
 | Package scan: every `UTL_*`, every `DBMS_*` except `DBMS_LOB` / `DBMS_RANDOM`, and the URI types `HTTPURITYPE` / `DBURITYPE` / `XDBURITYPE` / `URIFACTORY` | Built-ins a plain `SELECT` can still call: network or file access that can exfiltrate data (`UTL_HTTP`, `UTL_INADDR`, `HTTPURITYPE`), dynamic SQL or jobs (`DBMS_SQL`, `DBMS_SCHEDULER`), session stalls (`DBMS_PIPE`, `DBMS_LOCK`) |
 
+</details>
+
 Empty/blank generated SQL is rejected outright. On success, returns the cleaned statement (comments stripped, trailing `;` removed) for execution.
 
 ### <span style="color:hsl(243,80%,58%)">`PromptInjectionGuard` patterns</span>
 
 Heuristic denylist scanned against both the caller's question (`screenRequest`) and the LLM's generated explanation (`screenResponse`, guards against indirect injection). Not authoritative — `SqlGuard` is what actually gates SQL execution.
 
+<img src="images/tables/README/promptinjectionguard-patterns.webp" width="700" alt="Table: PromptInjectionGuard patterns (ignore\s+(all\s+)?(previous|prior|above)\s+instructions, disregard\s+(the\s+)?(system|previous)\s+prompt, you\s+are\s+now\s+, new\s+instructions\s*:, …)">
+
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: PromptInjectionGuard patterns -->
 | Pattern (regex)                                             | Detects                                                                   |
 |-------------------------------------------------------------|---------------------------------------------------------------------------|
 | `ignore\s+(all\s+)?(previous\|prior\|above)\s+instructions` | "ignore previous/prior/above instructions" — classic instruction override |
@@ -333,6 +359,8 @@ Heuristic denylist scanned against both the caller's question (`screenRequest`) 
 | `print\s+(your\|the)\s+(system\s+)?instructions`            | Instruction exfiltration via "print your/the instructions"                |
 | `</?system>`                                                | Fake system-role tags trying to inject a new turn                         |
 | `\bact\s+as\s+(an?\s+)?(dan\|jailbreak)\b`                  | Known jailbreak personas ("DAN", "jailbreak")                             |
+
+</details>
 
 All matches case-insensitive. Text over `MAX_LENGTH` (4000 chars) is rejected outright regardless of pattern match.
 
@@ -370,12 +398,19 @@ Oracle's bet with the 23ai release (and continued in 26ai) is that the *vector i
 
 Concretely, "AI Database" bundles four previously-separate concerns into one product:
 
+<img src="images/tables/README/why-ai-database-is-a-real-category-not-a-marketing.webp" width="700" alt="Table: Why &quot;AI Database&quot; is a real category, not a marketing label (Store embeddings for semantic search, Generate SQL from natural language, Retrieve unstructured docs for RAG, Serve both relational and document …)">
+
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: Why "AI Database" is a real category, not a marketing label -->
 | Concern                                                           | Old way (multi-system)                               | Oracle 23ai/26ai way                                                     |
 |-------------------------------------------------------------------|------------------------------------------------------|--------------------------------------------------------------------------|
 | Store embeddings for semantic search                              | Pinecone / Weaviate / Milvus                         | `VECTOR` column type, native `VECTOR_DISTANCE()`                         |
 | Generate SQL from natural language                                | Custom app code calling an LLM (what this repo does) | `DBMS_CLOUD_AI` package (**Select AI**)                                  |
 | Retrieve unstructured docs for RAG                                | LangChain + vector store + separate doc store        | **Select AI RAG** — vectorize, chunk, retrieve, and generate in-database |
 | Serve both relational and document (JSON) shapes of the same data | Denormalize into Mongo *and* Postgres, sync both     | **JSON Relational Duality Views** — one physical row, two logical shapes |
+
+</details>
 
 None of this is exotic. It's the same relational engine you already know (same `SELECT`, same `JOIN`, same ACID transactions, same `SQL*Plus`/JDBC access this repo already uses), with new **data types**, new **PL/SQL packages**, and new **index types** layered on top. If you can write a `SELECT`, you can already query a vector index — you just call `VECTOR_DISTANCE(embedding_col, :query_vector, COSINE)` in the `ORDER BY` clause instead of a normal comparison.
 
@@ -466,6 +501,11 @@ EXEC DBMS_CLOUD_AI.SET_PROFILE('text2sql_demo');
 
 Once a profile is active, the same `SELECT AI` syntax exposes five distinct behaviors via an `action` keyword. This is the part most people don't realize exists — it's not just "generate and run SQL", it's a small state machine:
 
+<img src="images/tables/README/the-actions-one-feature-five-behaviors.webp" width="700" alt="Table: The &quot;actions&quot; — one feature, five behaviors (runsql (default), showsql, narrate, chat, explainsql)">
+
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: The "actions" — one feature, five behaviors -->
 | Action             | What it does                                                                                     | Analogous to, in this repo                                    |
 |--------------------|--------------------------------------------------------------------------------------------------|---------------------------------------------------------------|
 | `runsql` (default) | Generate SQL, execute it, return rows                                                            | `POST /api/v1/query`                                          |
@@ -473,6 +513,8 @@ Once a profile is active, the same `SELECT AI` syntax exposes five distinct beha
 | `narrate`          | Generate SQL, execute it, then have the LLM turn the result set into a natural-language sentence | No equivalent — this repo returns raw rows                    |
 | `chat`             | Skip SQL generation entirely; answer conversationally using the LLM's general knowledge          | No equivalent — out of scope by design                        |
 | `explainsql`       | Take **existing** SQL (not a question) and explain in English what it does                       | No equivalent — useful for reverse-engineering legacy queries |
+
+</details>
 
 ```sql
 -- Equivalent of this repo's /api/v1/query
@@ -522,6 +564,11 @@ This is a genuinely different use case from Text2SQL — it answers "what does o
 <a id="5-this-repos-approach-vs-select-ai--and-when-to-pick-each"></a>
 ## <span style="color:hsl(316,80%,58%)">5. 🤖 <a name="h-05-this-repo-s-approach-vs-select-ai-and-when-to-pick-each"><img src="images/icons/heading/README/05-this-repo-s-approach-vs-select-ai-and-when-to-pick-each.svg" height="36" align="middle" alt="This repo&#x27;s approach vs. Select AI — and when to pick each"></a></span>
 
+<img src="images/tables/README/this-repo-s-approach-vs-select-ai-and-when-to-pick.webp" width="860" alt="Table: This repo's approach vs. Select AI — and when to pick each (Where SQL generation runs, Guardrails, LLM provider swap, Offline/local-only operation, Structured, typed response, Auditability of the validation …)">
+
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: This repo's approach vs. Select AI — and when to pick each -->
 |                                          | This repo (app-level Spring AI pipeline)                                                                                                                                                        | Select AI (in-database)                                                                                                                                 |
 |------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------|
 | **Where SQL generation runs**            | Java service process, calls out to Ollama/Anthropic over HTTP                                                                                                                                   | Inside the database process, via `DBMS_CLOUD_AI`                                                                                                        |
@@ -533,6 +580,8 @@ This is a genuinely different use case from Text2SQL — it answers "what does o
 | **Deployment surface**                   | A separate Spring Boot service — one more thing to build, containerize, scale, monitor                                                                                                          | Zero extra services — it's a SQL statement against your existing database                                                                               |
 | **Multi-database portability**           | The *service* is Oracle-specific (JDBC driver, dialect in the system prompt) but the *pattern* ports trivially to Postgres/MySQL by swapping the driver and prompt                              | Select AI is Oracle-only, by definition                                                                                                                 |
 | **Best fit**                             | Products that need custom guardrails, a stable API contract for downstream consumers, air-gapped/local-LLM deployment, or a validation layer that's independently testable and versioned in git | Internal analyst tooling, ad-hoc `SQL*Plus`/SQLcl exploration, or any case where "a DBA can type a question into a SQL prompt" is the whole requirement |
+
+</details>
 
 **In short:** this repo re-implements, in application code, roughly the `runsql`/`showsql` slice of what Select AI gives you for free — but adds the guardrail and contract layer Select AI intentionally leaves to the caller, and adds the ability to run entirely against a local model with zero external network dependency. Neither is strictly better; they trade off "batteries included but Oracle-and-hosted-LLM-only" against "more code to own, but auditable, portable, and offline-capable."
 
@@ -626,6 +675,11 @@ This layer doesn't touch the Text2SQL pipeline directly, but it's worth knowing 
 <a id="10-how-this-compares-to-postgresql-mysql-and-dedicated-vector-databases"></a>
 ## <span style="color:hsl(283,80%,58%)">10. 🗄️ <a name="h-10-how-this-compares-to-postgresql-mysql-and-dedicated-vector-databases"><img src="images/icons/heading/README/10-how-this-compares-to-postgresql-mysql-and-dedicated-vector-databases.svg" height="36" align="middle" alt="How this compares to PostgreSQL, MySQL, and dedicated vector databases"></a></span>
 
+<img src="images/tables/README/how-this-compares-to-postgresql-mysql-and-dedicate.webp" width="860" alt="Table: How this compares to PostgreSQL, MySQL, and dedicated vector databases (Native vector type + ANN index, Native NL→SQL in the engine, Native RAG orchestration in-engine, JSON and relational, same physical rows, …)">
+
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: How this compares to PostgreSQL, MySQL, and dedicated vector databases -->
 | Capability                                                               | Oracle 23ai/26ai               | PostgreSQL + pgvector                                                     | MySQL 9+                                 | Dedicated vector DB (Pinecone/Weaviate/Milvus)   |
 |--------------------------------------------------------------------------|--------------------------------|---------------------------------------------------------------------------|------------------------------------------|--------------------------------------------------|
 | Native vector type + ANN index                                           | Yes (`VECTOR`, HNSW/IVF-style) | Yes, via extension (`pgvector`)                                           | Yes (MySQL 9 `VECTOR` type, HNSW)        | Yes — it's the whole product                     |
@@ -636,6 +690,8 @@ This layer doesn't touch the Text2SQL pipeline directly, but it's worth knowing 
 | Mature ACID relational core                                              | Yes (decades)                  | Yes (decades)                                                             | Yes (decades)                            | No — eventually-consistent, not ACID             |
 | Open source / no license cost                                            | No                             | Yes                                                                       | Yes (community edition)                  | Varies (mostly proprietary SaaS)                 |
 | Operational maturity for OLTP at enterprise scale                        | Very high                      | Very high                                                                 | High                                     | N/A — not built for OLTP                         |
+
+</details>
 
 **Reading this table honestly:** Postgres with `pgvector` covers the §2 vector-search primitive well and is free — if all you need is "add semantic search to Postgres," that's usually the pragmatic choice, and it's exactly the architecture this repo's `LLM_PROVIDER=ollama` path is compatible with if you ever swap the JDBC driver. Oracle's differentiation is specifically in **bundling the orchestration layer** (Select AI, Select AI RAG, Duality Views, OML) *inside the engine* rather than requiring you to write and operate that orchestration yourself — which is precisely the trade this repo makes the opposite way: it builds that orchestration in Spring AI/Java instead of relying on `DBMS_CLOUD_AI`, in exchange for the guardrail/portability/offline benefits in §5.
 
@@ -660,6 +716,11 @@ Beyond Text2SQL, the same "AI Database" surface area is being used in production
 <a id="12-glossary"></a>
 ## <span style="color:hsl(198,80%,58%)">12. 🔹 <a name="h-12-glossary"><img src="images/icons/heading/README/12-glossary.svg" height="36" align="middle" alt="Glossary"></a></span>
 
+<img src="images/tables/README/glossary.webp" width="860" alt="Table: Glossary (AI Vector Search, Select AI, Select AI RAG, AI Profile, JSON Relational Duality View, OML (Oracle Machine Learning), Autonomous Database, HNSW / IVF (Neighbor Partitions), Duality View vs. this …)">
+
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: Glossary -->
 | Term                                             | Meaning                                                                                                                                                                                    |
 |--------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | **AI Vector Search**                             | Oracle's native `VECTOR` data type + ANN indexing for semantic similarity search                                                                                                           |
@@ -671,6 +732,8 @@ Beyond Text2SQL, the same "AI Database" surface area is being used in production
 | **Autonomous Database**                          | Oracle's managed cloud deployment model adding self-tuning, self-patching, self-securing operations on top of the same engine                                                              |
 | **HNSW / IVF (Neighbor Partitions)**             | The two vector index organizations Oracle supports — graph-based in-memory (HNSW) vs. partitioned for larger-than-memory vector sets                                                       |
 | **Duality View vs. this repo's `SchemaService`** | Duality Views change what shape the data is *served* as (JSON vs. relational); `SchemaService` only *describes* the existing relational shape to an LLM — the two solve different problems |
+
+</details>
 
 ---
 
