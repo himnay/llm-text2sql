@@ -11,7 +11,7 @@ class LlmText2sqlApplication {
     /**
      * @param args standard Java command-line arguments, forwarded to Spring Boot
      */
-    public static void main(String[] args) {
+    static void main(String[] args) {
         SpringApplication.run(LlmText2sqlApplication.class, args);
     }
 
